@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Queen's New Year</title>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Noto+Sans+TC:wght@900&display=swap" rel="stylesheet">
+    <style>
+        /* --- 全域設定 --- */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        :root {
+            --festive-red: #d90429;
+            --deep-red: #8d0801;
+            --gold: #ffda6a;
+            --bright-bg: #fffbf0;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh;
+            background: radial-gradient(circle, #fffbf0 0%, #ffe5d9 100%);
+            font-family: 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            overscroll-behavior: none;
+        }
+
+        body::before {
+            content: ""; position: absolute; width: 100%; height: 100%;
+            background-image: radial-gradient(#ffcccb 2px, transparent 2px);
+            background-size: 30px 30px; opacity: 0.3; z-index: 0; pointer-events: none;
+        }
+
+        .container {
+            display: flex; gap: 15px;
+            flex-wrap: wrap; justify-content: center;
+            width: 100%; max-width: 450px;
+            padding: 10px; z-index: 1;
+        }
+
+        .card {
+            width: 45%; aspect-ratio: 2/3; height: auto;
+            perspective: 1000px; cursor: pointer;
+            z-index: 2; position: relative;
+        }
+
+        .card-inner {
+            position: relative; width: 100%; height: 100%;
+            transition: transform 0.6s; transform-style: preserve-3d;
+            border-radius: 12px;
+            box-shadow: 0 8px 15px rgba(141, 8, 1, 0.15);
+        }
+        .card.flipped .card-inner { transform: rotateY(180deg); }
+        .card.flipped { cursor: default; }
+
+        .card-front, .card-back {
+            position: absolute; width: 100%; height: 100%;
+            -webkit-backface-visibility: hidden; backface-visibility: hidden;
+            border-radius: 12px; 
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+            -webkit-mask-image: -webkit-radial-gradient(white, black);
+            mask-image: radial-gradient(white, black);
+            transform: translateZ(0); 
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #ff4d4d, #cc0000); 
+            border: 3px solid #ffcc00; color: var(--gold); flex-direction: column;
+        }
+
+        .crown-icon { font-size: 3.2rem; text-shadow: 2px 2px 0px rgba(0,0,0,0.1); margin-bottom: 8px; }
+
+        .card-number {
+            position: absolute; top: 8px; left: 8px;
+            width: 26px; height: 26px;
+            background-color: var(--gold); color: var(--deep-red);
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-weight: 900; font-size: 1rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3); border: 2px solid #fff;
+            z-index: 10;
+        }
+
+        .click-hint-text {
+            font-size: 0.8rem; color: #fff;
+            background: rgba(0,0,0,0.15); padding: 4px 10px;
+            border-radius: 20px; border: 1px solid rgba(255,255,255,0.4);
+            font-weight: normal;
+        }
+        
+        .card-back { 
+            background-color: #000; transform: rotateY(180deg); 
+            border: 3px solid var(--gold); box-sizing: border-box;
+        }
+        
+        .card-back img, .card-back video { 
+            width: 101%; height: 101%; object-fit: cover; pointer-events: none; 
+            display: block; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        }
+
+        #zoom-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 90;
+            display: flex; justify-content: center; align-items: center; flex-direction: column;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+        #zoom-overlay.show { opacity: 1; pointer-events: all; }
+        
+        .zoom-content-wrapper {
+            transform: scale(0.8); transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            max-width: 90%; max-height: 80%; display: flex; justify-content: center; align-items: center;
+        }
+        #zoom-overlay.show .zoom-content-wrapper { transform: scale(1); }
+        #zoom-img, #zoom-video {
+            max-width: 100%; max-height: 80vh; border-radius: 12px; border: 3px solid var(--gold);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.4); display: none;
+        }
+        #zoom-img.active, #zoom-video.active { display: block; }
+        .close-hint { color: rgba(255,255,255,0.6); margin-top: 15px; font-size: 0.9rem; }
+
+        /* --- 結局畫面設定 --- */
+        #celebration-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(130, 0, 0, 0.98); /* 背景稍微深一點，突顯文字 */
+            display: flex; justify-content: center; align-items: center; flex-direction: column;
+            z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+        }
+        #celebration-overlay.show { opacity: 1; pointer-events: all; }
+
+        .queen-photo-container {
+            width: 60vw; height: 80vw; /* 照片稍微縮小一點點，留空間給文字 */
+            max-width: 280px; max-height: 380px;
+            border: 4px solid var(--gold); border-radius: 15px; overflow: hidden;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.6); 
+            opacity: 0; transform: scale(0.5);
+            /* 照片彈出動畫 */
+            transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            margin-bottom: 10px; background-color: #000;
+        }
+        .queen-photo-container img { width: 100%; height: 100%; object-fit: cover; }
+        #celebration-overlay.show .queen-photo-container { opacity: 1; transform: scale(1); }
+        
+        /* --- Happy New Year 字體 --- */
+        .hny-text {
+            font-family: 'Great Vibes', cursive;
+            font-size: 4.5rem; /* 放大 */
+            background: linear-gradient(to bottom, #ffffec 0%, #ffd700 50%, #b38728 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            text-align: center; line-height: 1.1;
+            filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.5)); /* 金色光暈 */
+            
+            opacity: 0; transform: scale(0.5); /* 初始狀態：縮小 */
+            /* 彈跳動畫 */
+            transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s; 
+            margin-top: 10px;
+        }
+        
+        /* --- 姐就是女王 字體 --- */
+        .slogan {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 3.2rem; /* 放大 */
+            font-weight: 900;
+            background: linear-gradient(to bottom, #ffffec 0%, #ffd700 40%, #b38728 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            margin-top: 10px; 
+            letter-spacing: 3px;
+            filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5)) drop-shadow(0 0 15px rgba(255, 215, 0, 0.8));
+            white-space: nowrap;
+            
+            opacity: 0; transform: scale(0.5); /* 初始狀態：縮小 */
+            /* 彈跳動畫 (比上一行晚一點出現) */
+            transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s; 
+        }
+
+        /* 觸發後的狀態：彈回來變正常大小 */
+        #celebration-overlay.show .hny-text,
+        #celebration-overlay.show .slogan {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* 手機版調整 */
+        @media (max-width: 600px) {
+            .hny-text { font-size: 3.5rem; }
+            .slogan { font-size: 2.8rem; } 
+            .queen-photo-container { width: 55vw; height: 75vw; margin-bottom: 5px; }
+        }
+    </style>
+</head>
+<body>
+
+<audio id="bg-music" loop>
+    <source src="music.mp3" type="audio/mpeg">
+</audio>
+
+<div class="container">
+    <div class="card" data-type="image">
+        <div class="card-inner">
+            <div class="card-front"><div class="card-number">1</div><div class="crown-icon">♕</div><div class="click-hint-text">點擊翻轉</div></div>
+            <div class="card-back"><img src="img1.jpeg" alt="1"></div>
+        </div>
+    </div>
+    <div class="card" data-type="image">
+        <div class="card-inner">
+            <div class="card-front"><div class="card-number">2</div><div class="crown-icon">♕</div><div class="click-hint-text">點擊翻轉</div></div>
+            <div class="card-back"><img src="img2.jpeg" alt="2"></div>
+        </div>
+    </div>
+    <div class="card" data-type="video">
+        <div class="card-inner">
+            <div class="card-front"><div class="card-number">3</div><div class="crown-icon">♕</div><div class="click-hint-text">點擊翻轉</div></div>
+            <div class="card-back">
+                <video muted playsinline>
+                    <source src="video.mp4" type="video/mp4">
+                    <source src="video.mpeg" type="video/mp4">
+                </video>
+            </div>
+        </div>
+    </div>
+    <div class="card" data-type="image">
+        <div class="card-inner">
+            <div class="card-front"><div class="card-number">4</div><div class="crown-icon">♕</div><div class="click-hint-text">點擊翻轉</div></div>
+            <div class="card-back"><img src="img3.jpeg" alt="3"></div>
+        </div>
+    </div>
+</div>
+
+<div id="zoom-overlay">
+    <div class="zoom-content-wrapper">
+        <img id="zoom-img" src="" alt="Zoomed">
+        <video id="zoom-video" controls playsinline>
+             <source id="zoom-video-src-mp4" src="" type="video/mp4">
+             <source id="zoom-video-src-mpeg" src="" type="video/mp4">
+        </video>
+    </div>
+    <div class="close-hint">點擊任意處關閉</div>
+</div>
+
+<div id="celebration-overlay">
+    <div class="queen-photo-container"><img src="queen.jpeg" alt="Queen"></div>
+    <div class="hny-text">Happy New Year</div>
+    <div class="slogan">姐就是女王！</div>
+</div>
+
+<script>
+    const cards = document.querySelectorAll('.card');
+    const celebrationOverlay = document.getElementById('celebration-overlay');
+    const zoomOverlay = document.getElementById('zoom-overlay');
+    const zoomImg = document.getElementById('zoom-img');
+    const zoomVideo = document.getElementById('zoom-video');
+    const zoomVideoSrcMp4 = document.getElementById('zoom-video-src-mp4');
+    const zoomVideoSrcMpeg = document.getElementById('zoom-video-src-mpeg');
+    const bgMusic = document.getElementById('bg-music');
+    bgMusic.volume = 0.5;
+
+    let flippedCount = 0; const totalCards = 4;
+    document.body.addEventListener('touchstart', function() {}, {passive: true});
+
+    function playBackgroundMusic() {
+        if (bgMusic.paused) {
+            bgMusic.play().catch(e => console.log("音樂播放被阻擋"));
+        }
+    }
+
+    cards.forEach((card) => {
+        card.addEventListener('click', function() {
+            playBackgroundMusic();
+
+            if (this.classList.contains('flipped')) return;
+
+            this.classList.add('flipped');
+            flippedCount++;
+
+            const type = this.dataset.type;
+            zoomImg.classList.remove('active');
+            zoomVideo.classList.remove('active');
+
+            if (type === 'image') {
+                const imgSrc = this.querySelector('.card-back img').getAttribute('src');
+                zoomImg.src = imgSrc;
+                zoomImg.classList.add('active');
+            } else if (type === 'video') {
+                zoomVideoSrcMp4.src = 'video.mp4';
+                zoomVideoSrcMpeg.src = 'video.mpeg';
+                zoomVideo.load(); 
+                zoomVideo.classList.add('active');
+                bgMusic.pause();
+                zoomVideo.play().catch(e => console.log("Auto-play blocked"));
+            }
+
+            setTimeout(() => { zoomOverlay.classList.add('show'); }, 200);
+
+            if (flippedCount === totalCards) {
+                setTimeout(showCelebration, 1500);
+            }
+        });
+    });
+
+    zoomOverlay.addEventListener('click', function() {
+        this.classList.remove('show');
+        if (zoomVideo.classList.contains('active')) {
+            zoomVideo.pause();
+            playBackgroundMusic();
+        }
+    });
+
+    function showCelebration() {
+        zoomOverlay.classList.remove('show');
+        if (zoomVideo.classList.contains('active')) {
+            zoomVideo.pause();
+            playBackgroundMusic();
+        }
+        celebrationOverlay.classList.add('show');
+        createSparkles();
+    }
+    
+    function createSparkles() {
+        const colors = ['#ffd700', '#ffffff', '#ffeb3b'];
+        for(let i=0; i<40; i++) {
+            const sparkle = document.createElement('div');
+            sparkle.style.position = 'absolute';
+            sparkle.style.width = '6px'; sparkle.style.height = '6px';
+            sparkle.style.backgroundColor = colors[Math.floor(Math.random()*colors.length)];
+            sparkle.style.borderRadius = '50%';
+            sparkle.style.left = Math.random()*100+'%'; sparkle.style.top = Math.random()*100+'%';
+            sparkle.style.boxShadow = '0 0 10px #ffcc00';
+            sparkle.style.opacity = 0; sparkle.style.transition = 'all 2.5s ease-out';
+            celebrationOverlay.appendChild(sparkle);
+            setTimeout(() => {
+                sparkle.style.opacity = 1;
+                sparkle.style.transform = `translate(${Math.random()*100-50}px, ${Math.random()*100-50}px) scale(0)`;
+            }, 100);
+        }
+    }
+</script>
+</body>
+</html>
